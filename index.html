@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNAKE ODYSSEY</title>
+    <style>
+        :root {
+            --neon-green: #0f0;
+            --neon-pink: #f0f;
+            --neon-blue: #0ff;
+            --bg-color: #050505;
+            --grid-color: rgba(0, 255, 0, 0.1);
+            --interface-font: 'Courier New', Courier, monospace;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--neon-green);
+            font-family: var(--interface-font);
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        canvas {
+            border: 2px solid var(--neon-green);
+            box-shadow: 0 0 20px var(--neon-green);
+            background-color: rgba(0, 20, 0, 0.8);
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: rgba(0,0,0,0.9);
+            z-index: 10;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        h1 {
+            font-size: 3rem;
+            text-shadow: 0 0 10px currentColor;
+            margin-bottom: 2rem;
+            text-transform: uppercase;
+        }
+
+        .cyber-button {
+            background: transparent;
+            border: 1px solid var(--neon-green);
+            color: var(--neon-green);
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-family: inherit;
+            margin: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            box-shadow: 0 0 5px var(--neon-green);
+        }
+
+        .cyber-button:hover {
+            background: var(--neon-green);
+            color: black;
+            box-shadow: 0 0 20px var(--neon-green);
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        /* Briefing Styles */
+        .terminal-window {
+            width: 80%;
+            max-width: 800px;
+            text-align: left;
+            border: 1px solid var(--neon-green);
+            padding: 2rem;
+            background: rgba(0, 10, 0, 0.95);
+            box-shadow: 0 0 15px var(--neon-green);
+        }
+
+        .cursor {
+            animation: blink 1s step-end infinite;
+        }
+
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* Leaderboard Styles */
+        .leaderboard-table {
+            width: 80%;
+            max-width: 900px;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 0.9rem;
+        }
+
+        .leaderboard-table th, .leaderboard-table td {
+            border: 1px solid rgba(0, 255, 0, 0.3);
+            padding: 10px;
+            text-align: center;
+        }
+
+        .leaderboard-table th {
+            color: var(--neon-blue);
+            text-shadow: 0 0 5px var(--neon-blue);
+        }
+
+        .grade { font-weight: bold; }
+        .grade-S { color: gold; text-shadow: 0 0 10px gold; }
+        .grade-A { color: var(--neon-green); }
+        .grade-B { color: var(--neon-blue); }
+        .grade-C { color: white; }
+
+        /* Game HUD */
+        #hud {
+            position: absolute;
+            top: 20px;
+            display: flex;
+            gap: 40px;
+            font-size: 1.5rem;
+            z-index: 5;
+            text-shadow: 0 0 5px currentColor;
+        }
+
+        /* Summary Styles */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 30px 0;
+        }
+        
+        .stat-item {
+            border: 1px solid var(--neon-green);
+            padding: 15px;
+            min-width: 150px;
+        }
+
+        .stat-item label {
+            display: block;
+            font-size: 0.8rem;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .stat-item .value {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid var(--neon-green);
+            color: var(--neon-green);
+            font-family: inherit;
+            font-size: 1.5rem;
+            text-align: center;
+            margin: 20px;
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="scanlines"></div>
+
+    <!-- MAIN MENU -->
+    <div id="screen-menu" class="screen active">
+        <h1 style="color: var(--neon-pink);">SNAKE ODYSSEY</h1>
+        <button class="cyber-button" onclick="App.startBriefing()">START MISSION</button>
+        <button class="cyber-button" onclick="App.showLeaderboard()">LEADERBOARD</button>
+    </div>
+
+    <!-- BRIEFING SCREEN -->
+    <div id="screen-briefing" class="screen">
+        <div class="terminal-window">
+            <h1 id="mission-title">MISSION PROFILE</h1>
+            <h2 id="mission-type" style="color: var(--neon-blue);"></h2>
+            <hr style="border-color: var(--neon-green); opacity: 0.5;">
+            <p id="mission-text"></p>
+            <div id="mission-objectives" style="margin-top: 20px; text-align: left;"></div>
+            <br>
+            <button class="cyber-button" onclick="App.startGame()">INITIATE SEQUENCE &gt;&gt;</button>
+        </div>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="screen-game" class="screen" style="background: transparent; pointer-events: none;">
+        <div id="hud">
+            <div>SCORE: <span id="hud-score">0</span></div>
+            <div>STABILITY: <span id="hud-stability">100</span>%</div>
+            <div>LEVEL: <span id="hud-level">1</span></div>
+        </div>
+        <canvas id="gameCanvas" width="600" height="600" style="pointer-events: auto;"></canvas>
+    </div>
+
+    <!-- SUMMARY SCREEN -->
+    <div id="screen-summary" class="screen">
+        <h1 id="summary-title">MISSION COMPLETE</h1>
+        <div class="stat-grid">
+            <div class="stat-item"><label>FRAGMENTS</label><div class="value" id="sum-frag">0</div></div>
+            <div class="stat-item"><label>STABILITY</label><div class="value" id="sum-stab">0%</div></div>
+            <div class="stat-item"><label>BACKTRACKS</label><div class="value" id="sum-back">0</div></div>
+            <div class="stat-item"><label>COLLISIONS</label><div class="value" id="sum-col">0</div></div>
+        </div>
+        <div id="submission-area">
+            <input type="text" id="player-name" placeholder="ENTER CALLSIGN" maxlength="12">
+            <button class="cyber-button" onclick="App.submitScore()">UPLOAD DATA</button>
+        </div>
+    </div>
+
+    <!-- LEADERBOARD SCREEN -->
+    <div id="screen-leaderboard" class="screen">
+        <h1 class="glitch-text">GLOBAL INTELLIGENCE DATABASE</h1>
+        <table class="leaderboard-table">
+            <thead>
+                <tr>
+                    <th>RK</th>
+                    <th>OPERATOR</th>
+                    <th>QUAL</th>
+                    <th>SEC</th>
+                    <th>EFF</th>
+                    <th>TEST</th>
+                    <th>ACC</th>
+                    <th>G-SVC</th>
+                    <th>SCORE</th>
+                </tr>
+            </thead>
+            <tbody id="leaderboard-body"></tbody>
+        </table>
+        <br>
+        <button class="cyber-button" onclick="App.showMenu()">RETURN TO ROOT</button>
+    </div>
+
+    <script>
+        // --- CONSTANTS ---
+        const GRID_SIZE = 20;
+        const TILE_COUNT = 30; // 600px / 20px
+        const MISSIONS = {
+            1: { title: 'NEON PROTOCOL', type: 'Infiltration', briefing: 'Agent, insert into the grid. Consume data fragments. Stability is critical.', speed: 100 },
+            2: { title: 'GLITCH DISTRICT', type: 'Data Heist', briefing: 'Sector unstable. Corruption accelerating. Retrieve keys immediately.', speed: 80 },
+            3: { title: 'OVERCLOCK CORE', type: 'System Sabotage', briefing: 'Core access granted. Destroy logic gates. Maximum resistance expected.', speed: 60 }
+        };
+
+        // --- APP STATE ---
+        const App = {
+            state: 'MENU',
+            level: 1,
+            score: 0,
+            snake: [],
+            food: {},
+            direction: { x: 0, y: 0 },
+            nextDirection: { x: 0, y: 0 },
+            metrics: {},
+            intervalId: null,
+            decayId: null,
+
+            init: function() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                document.addEventListener('keydown', this.handleInput.bind(this));
+            },
+
+            showScreen: function(id) {
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                document.getElementById('screen-' + id).classList.add('active');
+            },
+
+            showMenu: function() {
+                this.stopGame();
+                this.showScreen('menu');
+            },
+
+            startBriefing: function() {
+                this.showScreen('briefing');
+                const m = MISSIONS[this.level];
+                document.getElementById('mission-title').innerText = m.title;
+                document.getElementById('mission-type').innerText = TYPE = m.type;
+                
+                // Typewriter
+                const textEl = document.getElementById('mission-text');
+                textEl.innerHTML = '';
+                let i = 0;
+                const txt = m.briefing;
+                
+                if (window.typeInterval) clearInterval(window.typeInterval);
+                window.typeInterval = setInterval(() => {
+                    textEl.innerText = txt.substring(0, i) + '_';
+                    i++;
+                    if (i > txt.length) {
+                        clearInterval(window.typeInterval);
+                        textEl.innerText = txt;
+                    }
+                }, 30);
+
+                // TTS
+                if ('speechSynthesis' in window) {
+                   window.speechSynthesis.cancel();
+                   const u = new SpeechSynthesisUtterance(txt);
+                   u.pitch = 0.8;
+                   u.rate = 1.1;
+                   window.speechSynthesis.speak(u);
+                }
+            },
+
+            startGame: function() {
+                window.speechSynthesis.cancel();
+                this.showScreen('game');
+                
+                // Reset State
+                this.snake = [{ x: 10, y: 10 }];
+                this.food = this.getSafeFood();
+                this.direction = { x: 1, y: 0 }; // Start moving right
+                this.nextDirection = { x: 1, y: 0 };
+                this.score = 0;
+                this.metrics = { backtracking: 0, collisions: 0, stability: 100, fragments: 0 };
+                
+                this.updateHUD();
+
+                if (this.intervalId) clearInterval(this.intervalId);
+                if (this.decayId) clearInterval(this.decayId);
+
+                this.intervalId = setInterval(this.gameLoop.bind(this), MISSIONS[this.level].speed);
+                this.decayId = setInterval(() => {
+                    this.metrics.stability = Math.max(0, this.metrics.stability - 0.5);
+                    this.updateHUD();
+                }, 1000);
+            },
+
+            stopGame: function() {
+                if (this.intervalId) clearInterval(this.intervalId);
+                if (this.decayId) clearInterval(this.decayId);
+            },
+
+            handleInput: function(e) {
+                const key = e.key;
+                let newDir = null;
+                if (key === 'ArrowUp') newDir = { x: 0, y: -1 };
+                if (key === 'ArrowDown') newDir = { x: 0, y: 1 };
+                if (key === 'ArrowLeft') newDir = { x: -1, y: 0 };
+                if (key === 'ArrowRight') newDir = { x: 1, y: 0 };
+
+                if (newDir) {
+                    // Prevent 180 turn
+                    if (newDir.x !== -this.direction.x && newDir.y !== -this.direction.y) {
+                        this.nextDirection = newDir;
+                    }
+                }
+            },
+
+            gameLoop: function() {
+                this.direction = this.nextDirection;
+                const head = { ...this.snake[0] };
+                head.x += this.direction.x;
+                head.y += this.direction.y;
+
+                // Collision Logic
+                if (head.x < 0 || head.x >= TILE_COUNT || head.y < 0 || head.y >= TILE_COUNT || this.isSnake(head)) {
+                    this.metrics.collisions++;
+                    this.gameOver('LOST');
+                    return;
+                }
+
+                // Move
+                this.snake.unshift(head);
+
+                // Food
+                if (head.x === this.food.x && head.y === this.food.y) {
+                    this.score += 10;
+                    this.metrics.fragments++;
+                    this.metrics.stability = Math.min(100, this.metrics.stability + 10);
+                    this.food = this.getSafeFood();
+                    // Win condition
+                    if (this.score >= 50) { 
+                        this.gameOver('WON');
+                        return;
+                    }
+                } else {
+                    const tail = this.snake.pop();
+                    // Basic backtracking check (simple heuristic)
+                    const oldDist = Math.abs(tail.x - this.food.x) + Math.abs(tail.y - this.food.y);
+                    const newDist = Math.abs(head.x - this.food.x) + Math.abs(head.y - this.food.y);
+                    if (newDist > oldDist) this.metrics.backtracking += 0.1;
+                }
+
+                this.updateHUD();
+                this.draw();
+            },
+
+            isSnake: function(pos) {
+                return this.snake.some(s => s.x === pos.x && s.y === pos.y);
+            },
+
+            getSafeFood: function() {
+                let pos;
+                do {
+                    pos = { x: Math.floor(Math.random() * TILE_COUNT), y: Math.floor(Math.random() * TILE_COUNT) };
+                } while (this.isSnake(pos));
+                return pos;
+            },
+
+            draw: function() {
+                // Clear
+                this.ctx.fillStyle = 'rgba(0, 20, 0, 0.8)';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                // Snake
+                this.ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--neon-green');
+                this.snake.forEach(s => {
+                    this.ctx.fillRect(s.x * GRID_SIZE, s.y * GRID_SIZE, GRID_SIZE-1, GRID_SIZE-1);
+                });
+
+                // Food
+                this.ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--neon-pink');
+                this.ctx.fillRect(this.food.x * GRID_SIZE, this.food.y * GRID_SIZE, GRID_SIZE-1, GRID_SIZE-1);
+                
+                // Grid/Glow effect handled in CSS mostly, maybe draw grid lines if needed
+            },
+
+            updateHUD: function() {
+                document.getElementById('hud-score').innerText = this.score;
+                document.getElementById('hud-stability').innerText = Math.floor(this.metrics.stability);
+                document.getElementById('hud-level').innerText = this.level;
+            },
+
+            gameOver: function(status) {
+                this.stopGame();
+                this.gameStatus = status;
+                
+                // Show Summary
+                this.showScreen('summary');
+                document.getElementById('summary-title').innerText = status === 'WON' ? 'MISSION ACCOMPLISHED' : 'SIGNAL LOST';
+                document.getElementById('summary-title').style.color = status === 'WON' ? 'var(--neon-green)' : 'red';
+                
+                document.getElementById('sum-frag').innerText = this.metrics.fragments;
+                document.getElementById('sum-stab').innerText = Math.floor(this.metrics.stability) + '%';
+                document.getElementById('sum-back').innerText = Math.floor(this.metrics.backtracking);
+                document.getElementById('sum-col').innerText = this.metrics.collisions;
+                
+                document.getElementById('player-name').value = 'OPERATOR_' + Math.floor(Math.random() * 1000);
+                document.getElementById('submission-area').style.display = 'block';
+            },
+
+            submitScore: function() {
+                const name = document.getElementById('player-name').value || 'UNKNOWN';
+                
+                // Rank Calc
+                const getRank = (score, max) => {
+                    const p = score/max;
+                    if(p > 0.9) return 'S';
+                    if(p > 0.7) return 'A';
+                    if(p > 0.5) return 'B';
+                    return 'C';
+                };
+
+                const entry = {
+                    name: name,
+                    quality: getRank(100 - this.metrics.backtracking, 100),
+                    security: getRank(100 - this.metrics.collisions*20, 100),
+                    efficiency: getRank(this.metrics.stability, 100),
+                    testing: 'A',
+                    access: 'S',
+                    google: getRank(this.metrics.fragments * 10, 50),
+                    total: this.score + Math.floor(this.metrics.stability * 10)
+                };
+
+                const db = JSON.parse(localStorage.getItem('snakeodyssey_db') || '[]');
+                db.push(entry);
+                db.sort((a,b) => b.total - a.total);
+                localStorage.setItem('snakeodyssey_db', JSON.stringify(db));
+
+                document.getElementById('submission-area').style.display = 'none';
+                setTimeout(() => this.showLeaderboard(), 1000);
+            },
+
+            showLeaderboard: function() {
+                this.showScreen('leaderboard');
+                const tbody = document.getElementById('leaderboard-body');
+                tbody.innerHTML = '';
+                
+                let db = JSON.parse(localStorage.getItem('snakeodyssey_db') || '[]');
+                if (db.length === 0) {
+                    // Mock data
+                    db = [
+                        { name: 'Neo', quality: 'S', security: 'A', efficiency: 'S', testing: 'A', access: 'S', google: 'A', total: 9800 },
+                        { name: 'Morpheus', quality: 'A', security: 'S', efficiency: 'A', testing: 'B', access: 'S', google: 'S', total: 9500 }
+                    ];
+                }
+
+                db.forEach((e, i) => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${i+1}</td>
+                        <td style="text-align:left; padding-left:20px;">${e.name}</td>
+                        <td class="grade grade-${e.quality}">${e.quality}</td>
+                        <td class="grade grade-${e.security}">${e.security}</td>
+                        <td class="grade grade-${e.efficiency}">${e.efficiency}</td>
+                        <td class="grade grade-${e.testing}">${e.testing}</td>
+                        <td class="grade grade-${e.access}">${e.access}</td>
+                        <td class="grade grade-${e.google}">${e.google}</td>
+                        <td>${e.total}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        };
+
+        // Start
+        window.onload = function() {
+            App.init();
+        };
+
+    </script>
+</body>
+</html>
